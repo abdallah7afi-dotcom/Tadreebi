@@ -1,0 +1,30 @@
+@page
+@model Tadreebi.Pages.LandingModel
+@{
+    ViewData["Title"] = "منصة دعم التدريب التعاوني";
+}
+
+<section class="hero">
+    <div class="wm wm-xl">Tadreeb<i>i</i></div>
+    <h1>منصة لدعم التدريب التعاوني خلال فترة تدريبك</h1>
+    <p>تساعدك على متابعة تقدمك وتطوير مهاراتك عمليًا، وتعتمد على تقييم أسبوعي ومهام مخصصة يقترحها الذكاء الاصطناعي.</p>
+    <div class="btn-row hero-actions">
+        <a class="btn btn-pri" asp-page="/Account/Register">إنشاء حساب</a>
+        <a class="btn btn-light" asp-page="/Account/Login">تسجيل الدخول</a>
+    </div>
+</section>
+
+<section class="features">
+    <div class="card">
+        <h2 class="h3">تقييم أسبوعي</h2>
+        <p class="muted">سجّل إنجازاتك وصعوباتك كل أسبوع، وتابع تطورك في مكان واحد.</p>
+    </div>
+    <div class="card">
+        <h2 class="h3">مهام مخصصة بالذكاء الاصطناعي</h2>
+        <p class="muted">يحلل أداءك ويقترح مهام عملية تشبه واقع العمل وتناسب مستواك.</p>
+    </div>
+    <div class="card">
+        <h2 class="h3">تقييم ملفاتك</h2>
+        <p class="muted">ارفع ملفات Word وPowerPoint وPDF واحصل على تقييم وملاحظات مفيدة.</p>
+    </div>
+</section>

@@ -1,0 +1,122 @@
+@page
+@model Tadreebi.Pages.Tasks.TasksIndexModel
+@{
+    ViewData["Title"] = "المهام المقترحة";
+    ViewData["Nav"] = "tasks";
+    string BarClass(int i) => i % 3 == 0 ? "" : i % 3 == 1 ? "navy" : "teal";
+}
+
+<h1 class="h1">المهام المقترحة</h1>
+<p class="sub">مقترحة بالذكاء الاصطناعي بناءً على مهاراتك وتقييماتك الأسبوعية</p>
+
+@if (!string.IsNullOrEmpty(Model.Message)) { <div class="alert ok" role="status">@Model.Message</div> }
+@if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert err" role="alert">@Model.Error</div> }
+@if (!Model.AiReady)
+{
+    <div class="alert err">الذكاء الاصطناعي غير مفعّل بعد: ضع مفتاح Gemini ثم أعد تشغيل الموقع (التفاصيل في README).</div>
+}
+
+<div class="split split-tasks">
+    <section>
+        <form method="post" asp-page-handler="Suggest" id="suggest-form" class="suggest-bar">
+            <button class="btn btn-pri" type="submit" id="suggest-btn" disabled="@(!Model.AiReady)">
+                @(Model.Items.Any() ? "اقترح لي مهام جديدة" : "اقترح لي مهام")
+            </button>
+            <span class="muted small" id="suggest-note">يحلل الذكاء الاصطناعي مهاراتك الجامعية وتقييماتك ويقترح 3 مهام. المهام التي لم تبدأها تُستبدل.</span>
+        </form>
+
+        @foreach (var t in Model.Items)
+        {
+            <article class="card task-card">
+                <div class="head">
+                    <h2>@t.Title</h2>
+                    @if (t.State == TaskState.Completed)
+                    {
+                        <span class="pill pill-ok">مكتملة</span>
+                    }
+                    else if (t.State == TaskState.InProgress)
+                    {
+                        <span class="pill pill-sun">قيد التنفيذ</span>
+                    }
+                    else if (t.Recommended)
+                    {
+                        <span class="pill pill-dark">مناسبة لك</span>
+                    }
+                    else
+                    {
+                        <span class="pill">@t.LevelBadge</span>
+                    }
+                </div>
+                <p>@t.Description</p>
+                <div class="foot">
+                    <div class="metas">
+                        <span class="pill">المهارة: @t.Skill</span>
+                        <span class="pill">المدة: @t.Hours ساعات</span>
+                    </div>
+                    <div class="btn-row">
+                        @if (t.State == TaskState.Suggested)
+                        {
+                            <form method="post" asp-page-handler="Start" asp-route-id="@t.Id">
+                                <button class="btn btn-pri" type="submit">ابدأ المهمة</button>
+                            </form>
+                            <form method="post" asp-page-handler="Ignore" asp-route-id="@t.Id">
+                                <button class="btn btn-ghost" type="submit">تجاهل</button>
+                            </form>
+                        }
+                        else if (t.State == TaskState.InProgress)
+                        {
+                            <a class="btn btn-dark" asp-page="Details" asp-route-id="@t.Id">تابع المهمة</a>
+                        }
+                        else
+                        {
+                            <a class="btn btn-ghost" asp-page="Result" asp-route-id="@t.Id">عرض النتيجة</a>
+                        }
+                    </div>
+                </div>
+            </article>
+        }
+
+        @if (!Model.Items.Any())
+        {
+            <div class="card empty">
+                <h2 class="h3">لا توجد مهام بعد</h2>
+                <p class="muted">اضغط «اقترح لي مهام» ليحلل الذكاء الاصطناعي مهاراتك الجامعية ومكان تدريبك ويقترح عليك مهامًا مناسبة. وكلما أرسلت تقييمات أسبوعية أكثر، صارت المهام أدق.</p>
+            </div>
+        }
+    </section>
+
+    <aside class="card analysis">
+        <h2 class="h2">تحليل المهارات</h2>
+        @if (Model.Me.SkillScores.Count > 0)
+        {
+            var i = 0;
+            @foreach (var s in Model.Me.SkillScores.OrderByDescending(x => x.Value))
+            {
+                <div class="skill-row">
+                    <span class="label">@s.Key</span>
+                    <div class="bar-row">
+                        <div class="bar @BarClass(i)"><span style="width:@(s.Value)%"></span></div>
+                        <span class="pct">@s.Value%</span>
+                    </div>
+                </div>
+                i++;
+            }
+        }
+        else
+        {
+            <p class="muted small" style="margin-top:0">تظهر نسب مهاراتك هنا بعد تقييم أول مهمة تسلّمها.</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Me.LastAnalysis))
+        {
+            <p><b style="color:var(--text)">ملخص التحليل:</b> @Model.Me.LastAnalysis</p>
+        }
+    </aside>
+</div>
+
+<script>
+    document.getElementById('suggest-form')?.addEventListener('submit', function () {
+        var b = document.getElementById('suggest-btn');
+        b.disabled = true; b.textContent = 'جارٍ تحليل أدائك...';
+        document.getElementById('suggest-note').textContent = 'قد يستغرق هذا حتى دقيقة، لا تغلق الصفحة.';
+    });
+</script>

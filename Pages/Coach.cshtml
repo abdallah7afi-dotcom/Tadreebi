@@ -1,0 +1,69 @@
+@page
+@model Tadreebi.Pages.CoachModel
+@{
+    ViewData["Title"] = "المساعد الذكي";
+    ViewData["Nav"] = "coach";
+}
+
+<h1 class="h1">المساعد الذكي</h1>
+<p class="sub">اسأل عن تدريبك، أو ارفع ملف Word أو PowerPoint أو PDF ليراجعه ويعطيك ملاحظات.</p>
+
+@if (!Model.AiReady)
+{
+    <div class="alert err">الذكاء الاصطناعي غير مفعّل بعد: ضع مفتاح Gemini ثم أعد تشغيل الموقع (التفاصيل في README).</div>
+}
+@if (!string.IsNullOrEmpty(Model.Message)) { <div class="alert ok" role="status">@Model.Message</div> }
+
+<section class="card chat-card">
+    <div class="chat" id="chat" aria-live="polite">
+        @foreach (var m in Model.Messages)
+        {
+            <div class="bubble @(m.Role == "user" ? "user" : "ai")">
+                <div class="pre">@m.Text</div>
+                @if (m.Attachments.Count > 0)
+                {
+                    <div class="attach">📎 @string.Join("، ", m.Attachments)</div>
+                }
+            </div>
+        }
+        @if (!Model.Messages.Any())
+        {
+            <div class="empty">
+                <p class="muted">ابدأ بسؤال، مثل: «كيف أبدأ بتصميم قاعدة بيانات لنظام موظفين؟» أو ارفع تقريرك ليراجعه المساعد.</p>
+            </div>
+        }
+    </div>
+
+    <form method="post" enctype="multipart/form-data" id="chat-form" asp-page-handler="Send">
+        <div asp-validation-summary="ModelOnly" class="alert err" role="alert"></div>
+        <textarea name="Text" rows="3" maxlength="4000" placeholder="اكتب سؤالك هنا..." aria-label="رسالتك">@Model.Text</textarea>
+        <div class="chat-bar">
+            <label class="btn btn-ghost btn-sm attach-btn">
+                📎 إرفاق ملف
+                <input type="file" name="files" id="chat-files" multiple accept=".docx,.pptx,.pdf,.sql,.txt,.png,.jpg,.jpeg" hidden />
+            </label>
+            <span class="muted small" id="chat-picked"></span>
+            <button class="btn btn-pri" type="submit" id="chat-send" disabled="@(!Model.AiReady)">إرسال</button>
+        </div>
+        <small class="muted">الصيغ المدعومة: @FileTextExtractor.AllowedText (حتى 3 ملفات، 10 MB لكل ملف). الملفات المرفقة تُرسل للذكاء الاصطناعي لهذه الرسالة فقط ولا تُحفظ.</small>
+    </form>
+
+    @if (Model.Messages.Any())
+    {
+        <form method="post" asp-page-handler="Clear" style="margin-top:14px">
+            <button class="link-btn" type="submit">مسح المحادثة</button>
+        </form>
+    }
+</section>
+
+<script>
+    var chat = document.getElementById('chat');
+    if (chat) chat.scrollTop = chat.scrollHeight;
+    document.getElementById('chat-files')?.addEventListener('change', function (e) {
+        document.getElementById('chat-picked').textContent = Array.from(e.target.files).map(function (f) { return f.name; }).join('، ');
+    });
+    document.getElementById('chat-form')?.addEventListener('submit', function () {
+        var b = document.getElementById('chat-send');
+        setTimeout(function () { b.disabled = true; b.textContent = 'المساعد يكتب...'; }, 0);
+    });
+</script>

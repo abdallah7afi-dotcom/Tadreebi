@@ -1,0 +1,79 @@
+@page
+@model Tadreebi.Pages.WeeklyModel
+@{
+    ViewData["Title"] = "التقييم الأسبوعي";
+    ViewData["Nav"] = "weekly";
+}
+
+<h1 class="h1">التقييم الأسبوعي</h1>
+<p class="sub">الأسبوع @Model.WeekNumber</p>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert ok" role="status">
+        @Model.Message
+        <a asp-page="/Tasks/Index" style="text-decoration:underline;font-weight:700">المهام المقترحة</a>
+    </div>
+}
+
+<div class="split split-form">
+    <section class="card">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="alert err" role="alert"></div>
+
+            <div class="field">
+                <label for="acc">ماذا أنجزت هذا الأسبوع؟</label>
+                <textarea id="acc" name="Input.Accomplished" rows="4" maxlength="2000" placeholder="اكتب ما أنجزته خلال الأسبوع...">@Model.Input.Accomplished</textarea>
+            </div>
+
+            <div class="field">
+                <span class="lbl">المهارات التي استخدمتها</span>
+                <div class="chips">
+                    @foreach (var s in Model.SkillOptions)
+                    {
+                        <label class="chip">
+                            <input type="checkbox" name="Input.Skills" value="@s" checked="@(Model.Input.Skills?.Contains(s) == true)" />
+                            <span>@s</span>
+                        </label>
+                    }
+                    <input type="text" class="chip-add" name="Input.ExtraSkill" value="@Model.Input.ExtraSkill" placeholder="+ إضافة" maxlength="60" aria-label="إضافة مهارة" />
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="diff">الصعوبات التي واجهتك</label>
+                <textarea id="diff" name="Input.Difficulties" rows="3" maxlength="1000" placeholder="هل واجهت صعوبة في شيء معين؟">@Model.Input.Difficulties</textarea>
+            </div>
+
+            <div class="field">
+                <span class="lbl">تقييمك لهذا الأسبوع</span>
+                <div class="rating" role="radiogroup" aria-label="تقييمك لهذا الأسبوع">
+                    @for (var i = 1; i <= 5; i++)
+                    {
+                        <label>
+                            <input type="radio" name="Input.Rating" value="@i" checked="@(Model.Input.Rating == i)" />
+                            <span>@i</span>
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button class="btn btn-pri" type="submit" asp-page-handler="Submit">إرسال التقييم</button>
+                <button class="btn btn-ghost" type="submit" asp-page-handler="Draft" formnovalidate>حفظ كمسودة</button>
+            </div>
+        </form>
+    </section>
+
+    <aside class="card">
+        <h2 class="h2">الأسابيع السابقة</h2>
+        @foreach (var w in Model.Previous)
+        {
+            <div class="week-item">الأسبوع @w.Week · <span class="ok">✓ مكتمل</span></div>
+        }
+        @if (!Model.Previous.Any())
+        {
+            <p class="muted small">لا توجد تقييمات سابقة بعد. بعد إرسال أول تقييم يظهر هنا.</p>
+        }
+    </aside>
+</div>

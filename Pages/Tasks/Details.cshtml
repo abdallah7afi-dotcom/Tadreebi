@@ -1,0 +1,148 @@
+@page "{id:int?}"
+@model Tadreebi.Pages.Tasks.TaskDetailsModel
+@{
+    ViewData["Title"] = Model.Item.Title;
+    ViewData["Nav"] = "tasks";
+}
+
+<div class="split split-detail">
+    <aside>
+        <div class="muted small" style="margin-bottom:10px">المهام المقترحة</div>
+        @foreach (var s in Model.SideTasks)
+        {
+            <a class="side-task @(s.Id == Model.Item.Id ? "current" : "")" asp-page="Details" asp-route-id="@s.Id">
+                <b>@s.Title</b>
+                <small>@s.Level · @s.Hours ساعات</small>
+            </a>
+        }
+    </aside>
+
+    <section class="card">
+        <a class="crumb" asp-page="Index">‹ العودة إلى المهام</a>
+
+        <div class="detail-top">
+            <h1>@Model.Item.Title</h1>
+            @if (Model.Item.State == TaskState.InProgress)
+            {
+                <span class="pill pill-sun">● قيد التنفيذ</span>
+            }
+            else if (Model.Item.State == TaskState.Completed)
+            {
+                <span class="pill pill-ok">✓ مكتملة</span>
+            }
+            else
+            {
+                <span class="pill">مقترحة</span>
+            }
+        </div>
+        <p class="muted">@Model.Item.Description</p>
+
+        <div class="metaline">
+            <span>الصعوبة: <b>@Model.Item.Level</b></span>
+            <span>المدة: <b>@Model.Item.Hours ساعات</b></span>
+            <span>النوع: <b>@Model.Item.Type</b></span>
+            <span>المهارات: <b>@Model.Item.SkillsText</b></span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <h2 class="h2">أهداف المهمة</h2>
+                <ul>
+                    @foreach (var g in Model.Item.Goals) { <li>@g</li> }
+                </ul>
+            </div>
+            <div>
+                <h2 class="h2">التعليمات</h2>
+                <ol>
+                    @foreach (var s in Model.Item.Instructions) { <li>@s</li> }
+                </ol>
+            </div>
+        </div>
+
+        <div style="margin-top:36px">
+            <h2 class="h2" style="margin-bottom:4px">تسليم العمل</h2>
+
+            @if (!string.IsNullOrEmpty(Model.Message))
+            {
+                <div class="alert ok" role="status">@Model.Message</div>
+            }
+
+            @if (Model.Item.State == TaskState.Suggested)
+            {
+                <p class="muted" style="margin-bottom:14px">ابدأ المهمة أولًا لتتمكن من رفع ملفاتك وتسليمها.</p>
+                <form method="post" asp-page-handler="Start" asp-route-id="@Model.Item.Id">
+                    <button class="btn btn-pri" type="submit">ابدأ المهمة</button>
+                </form>
+            }
+            else if (Model.Item.State == TaskState.Completed)
+            {
+                <p class="muted" style="margin-bottom:14px">تم تسليم هذه المهمة وتقييمها.</p>
+                <a class="btn btn-dark" asp-page="Result" asp-route-id="@Model.Item.Id">عرض النتيجة</a>
+            }
+            else
+            {
+                <p class="muted" style="margin-bottom:12px">ارفع الملفات المطلوبة ثم سلّم المهمة ليقيّمها الذكاء الاصطناعي.</p>
+
+                <div asp-validation-summary="ModelOnly" class="alert err" role="alert"></div>
+                @if (!Model.AiReady)
+                {
+                    <div class="alert err">الذكاء الاصطناعي غير مفعّل بعد، لذلك لن يعمل التسليم للتقييم حتى تضع مفتاح Gemini (التفاصيل في README).</div>
+                }
+
+                @if (Model.Item.Files.Count > 0)
+                {
+                    <ul class="files uploaded">
+                        @foreach (var f in Model.Item.Files)
+                        {
+                            <li>
+                                <span>@f.Name · @ArabicFormat.FileSize(f.Size)</span>
+                                <form method="post" asp-page-handler="DeleteFile" asp-route-id="@Model.Item.Id" class="inline-form">
+                                    <input type="hidden" name="name" value="@f.Name" />
+                                    <button class="link-btn" type="submit" aria-label="حذف @f.Name">حذف</button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <form method="post" enctype="multipart/form-data" id="submit-form">
+                    <label class="dropzone">
+                        <span><b>اضغط لاختيار الملفات</b> أو اسحبها وأفلتها هنا</span>
+                        <small>الصيغ المدعومة: @FileTextExtractor.AllowedText (الحد الأقصى 10 MB لكل ملف)</small>
+                        <input id="files" type="file" name="files" multiple accept=".docx,.pptx,.pdf,.sql,.txt,.png,.jpg,.jpeg" />
+                    </label>
+                    <ul class="files" id="picked"></ul>
+
+                    <div class="submit-bar">
+                        <span class="muted small" id="submit-note"></span>
+                        <div class="btn-row">
+                            <button class="btn btn-ghost" type="submit" asp-page-handler="Draft">حفظ كمسودة</button>
+                            <button class="btn btn-pri" type="submit" asp-page-handler="Submit" id="submit-btn">تسليم المهمة</button>
+                        </div>
+                    </div>
+                </form>
+
+                <script>
+                    document.getElementById('files')?.addEventListener('change', function (e) {
+                        var list = document.getElementById('picked');
+                        list.innerHTML = '';
+                        Array.from(e.target.files).forEach(function (f) {
+                            var li = document.createElement('li');
+                            li.textContent = f.name + ' · ' + (f.size / 1024 / 1024).toFixed(1) + ' MB (جاهز للرفع)';
+                            list.appendChild(li);
+                        });
+                    });
+                    document.getElementById('submit-form')?.addEventListener('submit', function (e) {
+                        if (e.submitter && e.submitter.id === 'submit-btn') {
+                            setTimeout(function () {
+                                e.submitter.disabled = true;
+                                e.submitter.textContent = 'جارٍ التقييم...';
+                                document.getElementById('submit-note').textContent = 'يقيّم الذكاء الاصطناعي عملك الآن، قد يستغرق دقيقة.';
+                            }, 0);
+                        }
+                    });
+                </script>
+            }
+        </div>
+    </section>
+</div>

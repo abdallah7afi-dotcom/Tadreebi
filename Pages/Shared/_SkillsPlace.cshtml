@@ -1,0 +1,51 @@
+@model Tadreebi.Pages.SkillsPlaceInput
+
+<div class="field" id="skills-box">
+    <span class="lbl">المهارات الجامعية</span>
+    <div class="chips">
+        @foreach (var s in SkillsPlaceHelper.CommonSkills)
+        {
+            <label class="chip">
+                <input type="checkbox" name="Input.Skills" value="@s" checked="@(Model.Skills?.Contains(s) == true)" />
+                <span>@s</span>
+            </label>
+        }
+    </div>
+    <input type="text" name="Input.OtherSkills" value="@Model.OtherSkills" placeholder="مهارات أخرى، افصل بينها بفاصلة" maxlength="300" style="margin-top:10px" aria-label="مهارات أخرى" />
+    <div class="chips" style="margin-top:10px">
+        <label class="chip">
+            <input type="checkbox" id="no-skills" name="Input.NoSkills" value="true" checked="@Model.NoSkills" />
+            <span>لا يوجد</span>
+        </label>
+    </div>
+</div>
+
+<div class="field" id="place-box">
+    <label for="place">مكان التدريب</label>
+    <input id="place" type="text" name="Input.TrainingPlace" value="@Model.TrainingPlace" placeholder="مثال: اسم الشركة أو الجهة" maxlength="100" />
+    <div class="chips" style="margin-top:10px">
+        <label class="chip">
+            <input type="checkbox" id="no-place" name="Input.NoPlace" value="true" checked="@Model.NoPlace" />
+            <span>لا يوجد</span>
+        </label>
+    </div>
+</div>
+
+<script>
+    (function () {
+        function bind(checkId, boxId) {
+            var check = document.getElementById(checkId), box = document.getElementById(boxId);
+            if (!check || !box) return;
+            function apply() {
+                box.querySelectorAll('input:not(#' + checkId + ')').forEach(function (el) {
+                    el.disabled = check.checked;
+                });
+                box.style.opacity = check.checked ? '.6' : '1';
+            }
+            check.addEventListener('change', apply);
+            apply();
+        }
+        bind('no-skills', 'skills-box');
+        bind('no-place', 'place-box');
+    })();
+</script>

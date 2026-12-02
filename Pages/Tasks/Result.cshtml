@@ -1,0 +1,73 @@
+@page "{id:int}"
+@model Tadreebi.Pages.Tasks.TaskResultModel
+@{
+    ViewData["Title"] = "نتيجة تقييم المهمة";
+    ViewData["Nav"] = "tasks";
+    const double r = 72;
+    var c = 2 * Math.PI * r;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var dashAttr = (c * Model.Result.Overall / 100).ToString("0.##", inv) + " " + c.ToString("0.##", inv);
+    string BarClass(int i) => i == 1 ? "navy" : i == 2 ? "teal" : "";
+}
+
+<h1 class="h1">نتيجة تقييم المهمة</h1>
+<p class="sub">@Model.Item.Title · تاريخ التسليم @(Model.Item.SubmittedOn is { } d ? ArabicFormat.Date(d) : "") · <b style="color:var(--ok)">✓ مكتملة</b></p>
+
+<div class="stack">
+    <section class="card result-top">
+        <div class="ring" role="img" aria-label="التقييم العام @Model.Result.Overall%">
+            <svg viewBox="0 0 180 180">
+                <circle class="track" cx="90" cy="90" r="@r" />
+                <circle class="val" cx="90" cy="90" r="@r" stroke-dasharray="@dashAttr" />
+            </svg>
+            <div class="num">@Model.Result.Overall%<small>التقييم العام</small></div>
+        </div>
+        <div class="bars">
+            @for (var i = 0; i < Model.Result.Criteria.Count; i++)
+            {
+                var cr = Model.Result.Criteria[i];
+                <div class="skill-row" style="grid-template-columns:170px 1fr">
+                    <span class="label">@cr.Name</span>
+                    <div class="bar-row">
+                        <div class="bar @BarClass(i)"><span style="width:@(cr.Percent)%"></span></div>
+                        <span class="pct">@cr.Percent%</span>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 class="h3" style="margin-bottom:10px">ملاحظات الذكاء الاصطناعي</h2>
+        <p class="pre">@Model.Result.AiNotes</p>
+    </section>
+
+    <section class="card next-step">
+        <div>
+            <h2 class="h3">الخطوة التالية المقترحة</h2>
+            @if (Model.NextTask is { } n)
+            {
+                <p><b>@n.Title</b></p>
+                <p class="muted small">@n.Description</p>
+            }
+            else
+            {
+                <p class="muted">لا توجد مهام مقترحة حاليًا. اطلب مهام جديدة تناسب مستواك بعد هذا التقييم.</p>
+            }
+        </div>
+        @if (Model.NextTask is { } nx)
+        {
+            <a class="btn btn-pri" asp-page="Details" asp-route-id="@nx.Id">عرض المهمة التالية</a>
+        }
+        else
+        {
+            <a class="btn btn-pri" asp-page="Index">اطلب مهام جديدة</a>
+        }
+    </section>
+
+    <div class="history">
+        <span class="muted">ما الذي تطور؟ <b style="color:var(--text)">@Model.Item.SkillsText</b></span>
+        <span class="muted">سجل التقدم: <b style="color:var(--text)" dir="ltr">@string.Join(" ← ", Model.History.Select(h => h + "%"))</b></span>
+        <a class="btn btn-ghost" asp-page="/Home">العودة إلى الرئيسية</a>
+    </div>
+</div>

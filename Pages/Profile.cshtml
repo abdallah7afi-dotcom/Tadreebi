@@ -1,0 +1,91 @@
+@page
+@model Tadreebi.Pages.ProfileModel
+@{
+    ViewData["Title"] = "ملفي";
+    ViewData["Nav"] = "profile";
+}
+
+<h1 class="h1" style="margin-bottom:20px">ملفي</h1>
+
+@if (!string.IsNullOrEmpty(Model.Message))
+{
+    <div class="alert ok" role="status">@Model.Message</div>
+}
+
+<div class="split split-profile">
+    <section class="card">
+        <div class="profile-head">
+            <div class="big">@Model.Me.Name.Trim()[..1]</div>
+            <div class="who">
+                <h2>@Model.Me.Name</h2>
+                <div class="muted" dir="ltr" style="text-align:start">@Model.Me.Email</div>
+            </div>
+            @if (!Model.Editing)
+            {
+                <a class="btn btn-ghost" asp-page="Profile" asp-route-edit="true">تعديل البيانات</a>
+            }
+        </div>
+
+        @if (Model.Editing)
+        {
+            <form method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="alert err" role="alert"></div>
+                <div class="field"><label for="n">الاسم</label><input id="n" type="text" name="Input.Name" value="@Model.Input.Name" maxlength="80" /></div>
+                <partial name="_SkillsPlace" model="Model.Input" />
+                <div class="btn-row">
+                    <button class="btn btn-pri" type="submit">حفظ البيانات</button>
+                    <a class="btn btn-ghost" asp-page="Profile">إلغاء</a>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="kv"><span>الاسم</span><b>@Model.Me.Name</b></div>
+            <div class="kv"><span>البريد الإلكتروني</span><b dir="ltr">@Model.Me.Email</b></div>
+            <div class="kv">
+                <span>المهارات الجامعية</span>
+                <b>@(Model.Me.NoUniversitySkills || Model.Me.UniversitySkills.Count == 0 ? "لا يوجد" : string.Join("، ", Model.Me.UniversitySkills))</b>
+            </div>
+            <div class="kv">
+                <span>مكان التدريب</span>
+                <b>@(Model.Me.NoTrainingPlace || string.IsNullOrWhiteSpace(Model.Me.TrainingPlace) ? "لا يوجد" : Model.Me.TrainingPlace)</b>
+            </div>
+        }
+    </section>
+
+    <div class="stack">
+        <section class="card">
+            <h2 class="h3" style="margin-bottom:14px">ملخص التقدم</h2>
+            <div class="numbers">
+                <div><b>@Model.Me.SubmittedWeeks.Count()</b><span>الأسابيع المقيّمة</span></div>
+                <div><b>@Model.Completed</b><span>المهام المنجزة</span></div>
+                <div><b>@Model.Me.SkillScores.Count</b><span>المهارات المقيّمة</span></div>
+            </div>
+            @if (Model.Me.AverageScore is { } avg)
+            {
+                <div class="bar-row" style="grid-template-columns:100px 1fr 44px">
+                    <span>متوسط التقييم</span>
+                    <div class="bar teal"><span style="width:@(avg)%"></span></div>
+                    <span class="pct">@avg%</span>
+                </div>
+            }
+            else
+            {
+                <p class="muted small">يظهر متوسط تقييمك بعد تسليم أول مهمة.</p>
+            }
+        </section>
+
+        @if (Model.Me.SkillScores.Count > 0)
+        {
+            <section class="card">
+                <h2 class="h3" style="margin-bottom:12px">المهارات المكتسبة</h2>
+                <div class="chips">
+                    @foreach (var s in Model.Me.SkillScores.OrderByDescending(x => x.Value))
+                    {
+                        <span class="pill pill-dark">@s.Key · @s.Value%</span>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+</div>

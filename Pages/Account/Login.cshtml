@@ -1,0 +1,32 @@
+@page
+@model Tadreebi.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "تسجيل الدخول";
+}
+
+<div class="auth-wrap">
+    <h1 class="h1">تسجيل الدخول</h1>
+    <p class="sub">أهلًا بعودتك! أدخل بياناتك لمتابعة تدريبك.</p>
+
+    <section class="card">
+        <form method="post" novalidate>
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <div asp-validation-summary="ModelOnly" class="alert err" role="alert"></div>
+
+            <div class="field">
+                <label for="email">البريد الإلكتروني</label>
+                <input id="email" type="email" name="Input.Email" value="@Model.Input.Email" autocomplete="email" dir="ltr" required />
+            </div>
+
+            <div class="field">
+                <label for="pw">كلمة السر</label>
+                <input id="pw" type="password" name="Input.Password" autocomplete="current-password" dir="ltr" required />
+            </div>
+
+            <div class="btn-row">
+                <button class="btn btn-pri" type="submit">دخول</button>
+                <a class="btn btn-ghost" asp-page="/Account/Register">إنشاء حساب</a>
+            </div>
+        </form>
+    </section>
+</div>

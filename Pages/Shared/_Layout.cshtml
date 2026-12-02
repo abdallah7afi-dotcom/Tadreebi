@@ -1,0 +1,49 @@
+@{
+    var nav = ViewData["Nav"] as string ?? "";
+    string Active(string key) => nav == key ? "active" : "";
+    var authed = User.Identity?.IsAuthenticated == true;
+    var initial = authed && !string.IsNullOrWhiteSpace(User.Identity?.Name) ? User.Identity!.Name!.Trim()[..1] : "";
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@ViewData["Title"] · تدريبي</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="top">
+        <div class="top-in">
+            <a class="wm" asp-page="@(authed ? "/Home" : "/Index")" aria-label="تدريبي">Tadreeb<i>i</i></a>
+            @if (authed)
+            {
+                <nav class="nav" aria-label="التنقل الرئيسي">
+                    <a class="@Active("home")" asp-page="/Home">الرئيسية</a>
+                    <a class="@Active("weekly")" asp-page="/Weekly">التقييم الأسبوعي</a>
+                    <a class="@Active("tasks")" asp-page="/Tasks/Index">المهام المقترحة</a>
+                    <a class="@Active("coach")" asp-page="/Coach">المساعد الذكي</a>
+                    <a class="@Active("profile")" asp-page="/Profile">ملفي</a>
+                </nav>
+                <a class="avatar" asp-page="/Profile" aria-label="ملفي">@initial</a>
+                <form method="post" asp-page="/Account/Logout" class="inline-form">
+                    <button class="btn btn-ghost btn-sm" type="submit">تسجيل الخروج</button>
+                </form>
+            }
+            else
+            {
+                <span class="nav"></span>
+                <a class="btn btn-ghost btn-sm" asp-page="/Account/Login">تسجيل الدخول</a>
+                <a class="btn btn-pri btn-sm" asp-page="/Account/Register">إنشاء حساب</a>
+            }
+        </div>
+    </header>
+
+    <main class="page">
+        @RenderBody()
+    </main>
+</body>
+</html>
