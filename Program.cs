@@ -55,7 +55,16 @@ builder.Services.AddHttpClient<IAiService, GeminiAiService>(client =>
     var baseUrl = builder.Configuration["Gemini:BaseUrl"];
     if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = "https://generativelanguage.googleapis.com/v1beta/";
     client.BaseAddress = new Uri(baseUrl.EndsWith('/') ? baseUrl : baseUrl + "/");
-    client.Timeout = TimeSpan.FromSeconds(120);
+    client.Timeout = Timeout.InfiniteTimeSpan; // المهلة تُضبط لكل طلب داخل الخدمة (Gemini:TimeoutSeconds)
+});
+
+// البديل: أي خدمة متوافقة مع OpenAI. الافتراضي Groq (عدّل Fallback:BaseUrl و Fallback:Model حسب الخدمة)
+builder.Services.AddHttpClient<OpenAiCompatClient>(client =>
+{
+    var baseUrl = builder.Configuration["Fallback:BaseUrl"];
+    if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = "https://api.groq.com/openai/v1/";
+    client.BaseAddress = new Uri(baseUrl.EndsWith('/') ? baseUrl : baseUrl + "/");
+    client.Timeout = Timeout.InfiniteTimeSpan;
 });
 
 var app = builder.Build();

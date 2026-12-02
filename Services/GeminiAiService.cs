@@ -22,18 +22,25 @@ public class GeminiAiService : IAiService
     private readonly ILogger<GeminiAiService> _log;
     private readonly string? _key;
     private readonly string _model;
+    private readonly string? _thinkingLevel;
+    private readonly TimeSpan _timeout;
+    private readonly OpenAiCompatClient _fallback;
 
-    public GeminiAiService(HttpClient http, IConfiguration config, ILogger<GeminiAiService> log)
+    public GeminiAiService(HttpClient http, IConfiguration config, ILogger<GeminiAiService> log, OpenAiCompatClient fallback)
     {
         _http = http;
         _log = log;
+        _fallback = fallback;
+        // مستوى التفكير: low أسرع بكثير. اتركه فارغًا لتعطيل الإعداد.
+        _thinkingLevel = config["Gemini:ThinkingLevel"] ?? "low";
+        _timeout = TimeSpan.FromSeconds(int.TryParse(config["Gemini:TimeoutSeconds"], out var t) ? t : 35);
         var key = config["Gemini:ApiKey"];
         _key = string.IsNullOrWhiteSpace(key) ? Environment.GetEnvironmentVariable("GEMINI_API_KEY") : key;
         var model = config["Gemini:Model"];
         _model = string.IsNullOrWhiteSpace(model) ? "gemini-3.8-flash" : model;
     }
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(_key);
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(_key) || _fallback.IsConfigured;
 
     // ------------------------------------------------------------------ مهام مقترحة
 
@@ -265,70 +272,110 @@ public class GeminiAiService : IAiService
         if (!IsConfigured)
             return AiResult<string>.Fail("الذكاء الاصطناعي غير مفعّل: ضع مفتاح Gemini في الإعداد Gemini:ApiKey (التفاصيل في README).");
 
-        var gen = new Dictionary<string, object>
+        // 1) Gemini أولًا بمهلة قصيرة
+        AiResult<string>? primary = null;
+        if (!string.IsNullOrWhiteSpace(_key))
         {
-            // الموديلات الحديثة تحسب تفكيرها ضمن الحد، فنرفعه حتى لا يُقطع الرد
-            ["maxOutputTokens"] = Math.Max(8192, maxTokens * 3),
-            ["temperature"] = 0.3
-        };
-        if (json) gen["responseMimeType"] = "application/json";
+            primary = await SendToGeminiAsync(system, messages, maxTokens, json, ct);
+            if (primary.Ok) return primary;
+            if (ct.IsCancellationRequested) return primary;
+        }
 
-        var payload = new Dictionary<string, object>
+        // 2) البديل (Groq / OpenRouter / أي خدمة متوافقة مع OpenAI)
+        if (_fallback.IsConfigured)
         {
-            ["systemInstruction"] = new { parts = new[] { new { text = system } } },
-            ["contents"] = messages,
-            ["generationConfig"] = gen
-        };
+            _log.LogWarning("Gemini failed ({Error}); using fallback provider", primary?.Error);
+            var fb = await _fallback.SendAsync(system, messages, maxTokens, json, ct);
+            if (fb.Ok) return fb;
+            return primary ?? fb;
+        }
+        return primary!;
+    }
 
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"models/{_model}:generateContent")
+    private async Task<AiResult<string>> SendToGeminiAsync(string system, List<object> messages, int maxTokens, bool json, CancellationToken ct)
+    {
+        var withThinking = !string.IsNullOrWhiteSpace(_thinkingLevel);
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
-        };
-        req.Headers.Add("x-goog-api-key", _key);
-
-        try
-        {
-            using var res = await _http.SendAsync(req, ct);
-            var body = await res.Content.ReadAsStringAsync(ct);
-
-            if (!res.IsSuccessStatusCode)
+            var gen = new Dictionary<string, object>
             {
-                _log.LogWarning("Gemini API error {Status}: {Body}", (int)res.StatusCode, Clip(body, 500));
-                return AiResult<string>.Fail(Describe(res.StatusCode));
-            }
+                ["maxOutputTokens"] = Math.Max(4096, maxTokens * 2),
+                ["temperature"] = 0.3
+            };
+            if (json) gen["responseMimeType"] = "application/json";
+            if (withThinking) gen["thinkingConfig"] = new { thinkingLevel = _thinkingLevel };
 
-            using var doc = JsonDocument.Parse(body);
-            if (!doc.RootElement.TryGetProperty("candidates", out var cands) || cands.GetArrayLength() == 0)
-                return AiResult<string>.Fail("لم يرجع الذكاء الاصطناعي ردًا (ربما حُجب الطلب). جرّب صياغة أو ملفًا مختلفًا.");
-
-            var sb = new StringBuilder();
-            if (cands[0].TryGetProperty("content", out var content) && content.TryGetProperty("parts", out var parts))
+            var payload = new Dictionary<string, object>
             {
-                foreach (var part in parts.EnumerateArray())
+                ["systemInstruction"] = new { parts = new[] { new { text = system } } },
+                ["contents"] = messages,
+                ["generationConfig"] = gen
+            };
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"models/{_model}:generateContent")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
+            };
+            req.Headers.Add("x-goog-api-key", _key);
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(_timeout);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            try
+            {
+                using var res = await _http.SendAsync(req, cts.Token);
+                var body = await res.Content.ReadAsStringAsync(cts.Token);
+
+                if (!res.IsSuccessStatusCode)
                 {
-                    if (part.TryGetProperty("thought", out var th) && th.ValueKind == JsonValueKind.True) continue;
-                    if (part.TryGetProperty("text", out var t)) sb.Append(t.GetString());
+                    _log.LogWarning("Gemini API error {Status} after {Ms}ms: {Body}", (int)res.StatusCode, sw.ElapsedMilliseconds, Clip(body, 500));
+                    // إن رفض الموديل إعداد التفكير نعيد المحاولة مرة واحدة بدونه
+                    if (res.StatusCode == HttpStatusCode.BadRequest && withThinking && attempt == 0)
+                    {
+                        withThinking = false;
+                        continue;
+                    }
+                    return AiResult<string>.Fail(Describe(res.StatusCode));
                 }
-            }
 
-            var answer = sb.ToString().Trim();
-            return answer.Length == 0
-                ? AiResult<string>.Fail("رد الذكاء الاصطناعي كان فارغًا. جرّب مرة أخرى.")
-                : AiResult<string>.Success(answer);
+                using var doc = JsonDocument.Parse(body);
+                if (!doc.RootElement.TryGetProperty("candidates", out var cands) || cands.GetArrayLength() == 0)
+                    return AiResult<string>.Fail("لم يرجع الذكاء الاصطناعي ردًا (ربما حُجب الطلب). جرّب صياغة أو ملفًا مختلفًا.");
+
+                var sb = new StringBuilder();
+                if (cands[0].TryGetProperty("content", out var content) && content.TryGetProperty("parts", out var parts))
+                {
+                    foreach (var part in parts.EnumerateArray())
+                    {
+                        if (part.TryGetProperty("thought", out var th) && th.ValueKind == JsonValueKind.True) continue;
+                        if (part.TryGetProperty("text", out var t)) sb.Append(t.GetString());
+                    }
+                }
+
+                _log.LogInformation("Gemini replied in {Ms}ms", sw.ElapsedMilliseconds);
+                var answer = sb.ToString().Trim();
+                return answer.Length == 0
+                    ? AiResult<string>.Fail("رد الذكاء الاصطناعي كان فارغًا. جرّب مرة أخرى.")
+                    : AiResult<string>.Success(answer);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                _log.LogWarning("Gemini timed out after {Ms}ms", sw.ElapsedMilliseconds);
+                return AiResult<string>.Fail("انتهت مهلة الاتصال بالذكاء الاصطناعي. حاول مرة أخرى.");
+            }
+            catch (HttpRequestException ex)
+            {
+                _log.LogWarning(ex, "تعذر الاتصال بـ Gemini");
+                return AiResult<string>.Fail("تعذر الاتصال بخدمة الذكاء الاصطناعي. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.");
+            }
+            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                _log.LogWarning(ex, "Gemini returned an unreadable response");
+                return AiResult<string>.Fail("رجعت من الذكاء الاصطناعي استجابة غير مفهومة.");
+            }
         }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return AiResult<string>.Fail("انتهت مهلة الاتصال بالذكاء الاصطناعي. حاول مرة أخرى.");
-        }
-        catch (HttpRequestException ex)
-        {
-            _log.LogWarning(ex, "تعذر الاتصال بـ Gemini");
-            return AiResult<string>.Fail("تعذر الاتصال بخدمة الذكاء الاصطناعي. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.");
-        }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            return AiResult<string>.Fail("رجعت من الذكاء الاصطناعي استجابة غير مفهومة.");
-        }
+        return AiResult<string>.Fail("تعذر إكمال طلب الذكاء الاصطناعي.");
     }
 
     private static string Describe(HttpStatusCode status) => (int)status switch
