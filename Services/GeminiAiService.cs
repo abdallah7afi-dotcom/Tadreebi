@@ -33,7 +33,7 @@ public class GeminiAiService : IAiService
         _fallback = fallback;
         // مستوى التفكير: low أسرع بكثير. اتركه فارغًا لتعطيل الإعداد.
         _thinkingLevel = config["Gemini:ThinkingLevel"] ?? "low";
-        _timeout = TimeSpan.FromSeconds(int.TryParse(config["Gemini:TimeoutSeconds"], out var t) ? t : 35);
+        _timeout = TimeSpan.FromSeconds(int.TryParse(config["Gemini:TimeoutSeconds"], out var t) ? t : 20);
         var key = config["Gemini:ApiKey"];
         _key = string.IsNullOrWhiteSpace(key) ? Environment.GetEnvironmentVariable("GEMINI_API_KEY") : key;
         var model = config["Gemini:Model"];
