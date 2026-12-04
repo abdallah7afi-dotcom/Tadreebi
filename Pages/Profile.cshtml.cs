@@ -25,8 +25,8 @@ public class ProfileModel : AppPageModel
         Input = new ProfileInput
         {
             Name = Me.Name,
-            Skills = Me.UniversitySkills.Where(s => SkillsPlaceHelper.CommonSkills.Contains(s)).ToArray(),
-            OtherSkills = string.Join("، ", Me.UniversitySkills.Where(s => !SkillsPlaceHelper.CommonSkills.Contains(s))),
+            Major = Me.Major,
+            Skills = Me.UniversitySkills.ToArray(),
             NoSkills = Me.NoUniversitySkills,
             TrainingPlace = Me.TrainingPlace,
             NoPlace = Me.NoTrainingPlace
@@ -50,6 +50,7 @@ public class ProfileModel : AppPageModel
         Store.Update(Me, u =>
         {
             u.Name = name!;
+            u.Major = values.Major;
             u.UniversitySkills = values.Skills;
             u.NoUniversitySkills = values.NoSkills;
             u.TrainingPlace = values.Place;

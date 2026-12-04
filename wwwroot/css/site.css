@@ -307,3 +307,24 @@ textarea.ro { background: #E8F5EE; color: var(--muted); }
   .hero .wm-xl { font-size: 48px; }
   .bubble { max-width: 94%; }
 }
+
+
+/* ---- عرض ردود المساعد (Markdown) ---- */
+.md { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p { margin: 0 0 10px; }
+.md h1, .md h2, .md h3, .md h4 { margin: 16px 0 8px; line-height: 1.5; color: var(--navy); }
+.md h1 { font-size: 1.3em; } .md h2 { font-size: 1.2em; } .md h3 { font-size: 1.1em; } .md h4 { font-size: 1em; }
+.md ul, .md ol { margin: 0 0 10px; padding-inline-start: 22px; }
+.md li { margin: 3px 0; }
+.md strong { font-weight: 700; }
+.md a { color: var(--navy); text-decoration: underline; }
+.md blockquote { margin: 0 0 10px; padding: 4px 12px; border-inline-start: 3px solid rgba(0,0,0,.18); opacity: .9; }
+.md hr { border: 0; border-top: 1px solid rgba(0,0,0,.12); margin: 14px 0; }
+.md code { background: rgba(0,0,0,.07); padding: 1px 6px; border-radius: 6px; font-size: .92em; direction: ltr; unicode-bidi: embed; }
+.md pre { background: #0f172a; color: #e5e7eb; padding: 12px 14px; border-radius: 10px; overflow-x: auto; direction: ltr; text-align: left; margin: 0 0 10px; }
+.md pre code { background: none; padding: 0; color: inherit; }
+.md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 12px; }
+.md th, .md td { border: 1px solid rgba(0,0,0,.15); padding: 6px 10px; text-align: start; vertical-align: top; }
+.md th { background: rgba(0,0,0,.06); font-weight: 700; }

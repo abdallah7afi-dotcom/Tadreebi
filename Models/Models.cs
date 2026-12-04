@@ -11,6 +11,9 @@ public class User
     public string Email { get; set; } = "";
     public string PasswordHash { get; set; } = "";
 
+    /// <summary>التخصص الجامعي (أي مجال: أعمال، تقنية، لغات، هندسة، صحة...).</summary>
+    public string? Major { get; set; }
+
     /// <summary>المهارات الجامعية. فارغة مع NoUniversitySkills = true إذا اختار "لا يوجد".</summary>
     public bool NoUniversitySkills { get; set; }
     public List<string> UniversitySkills { get; set; } = new();

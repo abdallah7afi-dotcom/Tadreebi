@@ -42,6 +42,7 @@
         {
             <div class="kv"><span>الاسم</span><b>@Model.Me.Name</b></div>
             <div class="kv"><span>البريد الإلكتروني</span><b dir="ltr">@Model.Me.Email</b></div>
+            <div class="kv"><span>التخصص</span><b>@(string.IsNullOrWhiteSpace(Model.Me.Major) ? "غير محدد" : Model.Me.Major)</b></div>
             <div class="kv">
                 <span>المهارات الجامعية</span>
                 <b>@(Model.Me.NoUniversitySkills || Model.Me.UniversitySkills.Count == 0 ? "لا يوجد" : string.Join("، ", Model.Me.UniversitySkills))</b>

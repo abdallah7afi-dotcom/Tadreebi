@@ -19,7 +19,14 @@
         @foreach (var m in Model.Messages)
         {
             <div class="bubble @(m.Role == "user" ? "user" : "ai")">
-                <div class="pre">@m.Text</div>
+                @if (m.Role == "user")
+                {
+                    <div class="pre">@m.Text</div>
+                }
+                else
+                {
+                    <div class="md" dir="auto">@ChatMarkdown.Render(m.Text)</div>
+                }
                 @if (m.Attachments.Count > 0)
                 {
                     <div class="attach">📎 @string.Join("، ", m.Attachments)</div>
@@ -40,7 +47,7 @@
         <div class="chat-bar">
             <label class="btn btn-ghost btn-sm attach-btn">
                 📎 إرفاق ملف
-                <input type="file" name="files" id="chat-files" multiple accept=".docx,.pptx,.pdf,.sql,.txt,.png,.jpg,.jpeg" hidden />
+                <input type="file" name="files" id="chat-files" multiple accept=".docx,.pptx,.xlsx,.pdf,.sql,.txt,.png,.jpg,.jpeg" hidden />
             </label>
             <span class="muted small" id="chat-picked"></span>
             <button class="btn btn-pri" type="submit" id="chat-send" disabled="@(!Model.AiReady)">إرسال</button>

@@ -1,16 +1,57 @@
 @model Tadreebi.Pages.SkillsPlaceInput
+@{
+    var field = MajorCatalog.Match(Model.Major);
+    var specialty = (field?.Skills ?? Array.Empty<string>()).ToList();
+    var general = MajorCatalog.General.Where(g => !specialty.Contains(g, StringComparer.OrdinalIgnoreCase)).ToList();
+    var selected = Model.Skills ?? Array.Empty<string>();
+    var known = specialty.Concat(general).ToList();
+    // مهارات مختارة أو مقترحة سابقًا (من الذكاء الاصطناعي أو كتبها المستخدم) وليست في القوائم الجاهزة
+    var custom = selected.Where(s => !known.Contains(s, StringComparer.OrdinalIgnoreCase)).ToList();
+    var specialtyShown = custom.Concat(specialty).ToList();
+    bool IsOn(string s) => selected.Contains(s, StringComparer.OrdinalIgnoreCase);
+}
+
+<div class="field" id="major-box">
+    <label for="major">تخصصك الجامعي</label>
+    <input id="major" type="text" name="Input.Major" value="@Model.Major" list="major-list" maxlength="80" autocomplete="off"
+           placeholder="مثال: إدارة أعمال، محاسبة، أدب إنجليزي، نظم معلومات، هندسة مدنية" required />
+    <datalist id="major-list">
+        @foreach (var m in MajorCatalog.Names)
+        {
+            <option value="@m"></option>
+        }
+    </datalist>
+    <small class="muted" id="major-hint">@(field is null
+        ? "اكتب تخصصك (أي مجال) وسنقترح عليك المهارات الجامعية المناسبة له."
+        : $"تم التعرّف على تخصصك ({field.Name}). اختر مهاراتك وأضف غيرها إن وجد.")</small>
+</div>
 
 <div class="field" id="skills-box">
     <span class="lbl">المهارات الجامعية</span>
-    <div class="chips">
-        @foreach (var s in SkillsPlaceHelper.CommonSkills)
+    <small class="muted" style="display:block;margin-bottom:8px">اختر المهارات التي اكتسبتها من دراستك أو تدريبك، وأضف أي مهارة أخرى تعرفها.</small>
+
+    <div class="muted small" style="margin:6px 0">مهارات تخصصك</div>
+    <div class="chips" id="skills-specialty">
+        @foreach (var s in specialtyShown)
         {
             <label class="chip">
-                <input type="checkbox" name="Input.Skills" value="@s" checked="@(Model.Skills?.Contains(s) == true)" />
+                <input type="checkbox" name="Input.Skills" value="@s" checked="@IsOn(s)" />
                 <span>@s</span>
             </label>
         }
     </div>
+
+    <div class="muted small" style="margin:12px 0 6px">مهارات مهنية عامة</div>
+    <div class="chips" id="skills-general">
+        @foreach (var s in general)
+        {
+            <label class="chip">
+                <input type="checkbox" name="Input.Skills" value="@s" checked="@IsOn(s)" />
+                <span>@s</span>
+            </label>
+        }
+    </div>
+
     <input type="text" name="Input.OtherSkills" value="@Model.OtherSkills" placeholder="مهارات أخرى، افصل بينها بفاصلة" maxlength="300" style="margin-top:10px" aria-label="مهارات أخرى" />
     <div class="chips" style="margin-top:10px">
         <label class="chip">
@@ -47,5 +88,80 @@
         }
         bind('no-skills', 'skills-box');
         bind('no-place', 'place-box');
+
+        // ---- اقتراح المهارات من التخصص
+        var input = document.getElementById('major');
+        var hint = document.getElementById('major-hint');
+        var specialty = document.getElementById('skills-specialty');
+        var general = document.getElementById('skills-general');
+        var noSkills = document.getElementById('no-skills');
+        if (!input || !specialty) return;
+
+        var last = input.value.trim();
+        var timer = null, seq = 0;
+
+        function existing() {
+            var set = {};
+            document.querySelectorAll('#skills-box input[name="Input.Skills"]').forEach(function (cb) {
+                set[cb.value.toLowerCase()] = true;
+            });
+            return set;
+        }
+
+        function makeChip(skill) {
+            var label = document.createElement('label');
+            label.className = 'chip';
+            var cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.name = 'Input.Skills';
+            cb.value = skill;
+            var span = document.createElement('span');
+            span.textContent = skill;
+            label.appendChild(cb);
+            label.appendChild(span);
+            return label;
+        }
+
+        function render(skills) {
+            // نحذف المقترحات القديمة غير المختارة، ونبقي ما اختاره المستخدم
+            specialty.querySelectorAll('label.chip').forEach(function (label) {
+                var cb = label.querySelector('input');
+                if (cb && !cb.checked) label.remove();
+            });
+            var have = existing();
+            skills.forEach(function (s) {
+                if (have[s.toLowerCase()]) return;
+                specialty.appendChild(makeChip(s));
+            });
+            if (noSkills) noSkills.dispatchEvent(new Event('change'));
+        }
+
+        function load() {
+            var major = input.value.trim();
+            if (major.length < 2 || major === last) return;
+            last = major;
+            var my = ++seq;
+            hint.textContent = 'جارٍ تحليل تخصصك...';
+            fetch('/api/major-skills?major=' + encodeURIComponent(major))
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (my !== seq) return;
+                    render(d.skills || []);
+                    if (d.source === 'catalog') hint.textContent = 'تم التعرّف على تخصصك (' + d.field + '). اختر مهاراتك وأضف غيرها إن وجد.';
+                    else if (d.source === 'ai') hint.textContent = 'حلّلنا تخصصك واقترحنا مهارات مناسبة. عدّل عليها كما تريد.';
+                    else hint.textContent = 'لم نتمكن من اقتراح مهارات لهذا التخصص الآن. اختر من المهارات العامة أو أضف مهاراتك بنفسك.';
+                })
+                .catch(function () {
+                    if (my !== seq) return;
+                    hint.textContent = 'تعذر تحليل التخصص الآن. اختر من المهارات العامة أو أضف مهاراتك بنفسك.';
+                });
+        }
+
+        input.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(load, 800);
+        });
+        input.addEventListener('change', function () { clearTimeout(timer); load(); });
+        input.addEventListener('blur', function () { clearTimeout(timer); load(); });
     })();
 </script>

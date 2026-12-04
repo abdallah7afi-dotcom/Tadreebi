@@ -5,6 +5,7 @@ namespace Tadreebi.Pages;
 /// <summary>حقول المهارات الجامعية ومكان التدريب (مشتركة بين التسجيل والملف الشخصي).</summary>
 public class SkillsPlaceInput
 {
+    public string? Major { get; set; }
     public string[]? Skills { get; set; }
     public string? OtherSkills { get; set; }
     public bool NoSkills { get; set; }
@@ -12,20 +13,21 @@ public class SkillsPlaceInput
     public bool NoPlace { get; set; }
 }
 
-public record SkillsPlaceValues(List<string> Skills, bool NoSkills, string? Place, bool NoPlace);
+public record SkillsPlaceValues(string Major, List<string> Skills, bool NoSkills, string? Place, bool NoPlace);
 
 public static class SkillsPlaceHelper
 {
-    public static readonly string[] CommonSkills =
-    {
-        "SQL", "تحليل المتطلبات", "تصميم قواعد البيانات", "Python", "Java", "C#",
-        "تطوير الويب", "تحليل البيانات", "الشبكات", "الأمن السيبراني"
-    };
-
     /// <summary>يتحقق من الحقول. يرجع null إذا أضاف أخطاء إلى ModelState.</summary>
     public static SkillsPlaceValues? Parse(SkillsPlaceInput input, ModelStateDictionary state)
     {
         var errors = 0;
+
+        var major = Tadreebi.Services.MajorSkillsService.Clean(input.Major);
+        if (major is null)
+        {
+            state.AddModelError("", "اكتب تخصصك الجامعي (من حرفين إلى 80 حرفًا).");
+            errors++;
+        }
 
         var skills = new List<string>();
         if (!input.NoSkills)
@@ -65,6 +67,6 @@ public static class SkillsPlaceHelper
             }
         }
 
-        return errors > 0 ? null : new SkillsPlaceValues(skills, input.NoSkills, place, input.NoPlace);
+        return errors > 0 ? null : new SkillsPlaceValues(major!, skills, input.NoSkills, place, input.NoPlace);
     }
 }

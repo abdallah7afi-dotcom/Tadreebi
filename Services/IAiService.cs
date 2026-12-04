@@ -26,5 +26,6 @@ public interface IAiService
     bool IsConfigured { get; }
     Task<AiResult<SuggestionResult>> SuggestTasksAsync(User user, CancellationToken ct);
     Task<AiResult<EvaluationResult>> EvaluateTaskAsync(User user, TaskItem task, IReadOnlyList<Attachment> files, CancellationToken ct);
+    Task<AiResult<List<string>>> SuggestMajorSkillsAsync(string major, CancellationToken ct);
     Task<AiResult<string>> ChatAsync(User user, string message, IReadOnlyList<Attachment> files, CancellationToken ct);
 }

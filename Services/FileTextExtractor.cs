@@ -13,14 +13,15 @@ public record Attachment(string Name, AttachmentKind Kind, string? Text, string?
 
 public static class FileTextExtractor
 {
-    public static readonly string[] AllowedExtensions = { ".docx", ".pptx", ".pdf", ".txt", ".sql", ".png", ".jpg", ".jpeg" };
-    public const string AllowedText = "DOCX, PPTX, PDF, SQL, TXT, PNG, JPG";
+    public static readonly string[] AllowedExtensions = { ".docx", ".pptx", ".xlsx", ".pdf", ".txt", ".sql", ".png", ".jpg", ".jpeg" };
+    public const string AllowedText = "DOCX, PPTX, XLSX, PDF, SQL, TXT, PNG, JPG";
 
     private const int MaxCharsPerFile = 40_000;
     private const long MaxEntryBytes = 30 * 1024 * 1024;
     private const long MaxImageBytes = 5 * 1024 * 1024;
 
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    private static readonly XNamespace S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private static readonly XNamespace A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
     /// <summary>يقرأ الملف ويتحقق من صحته. يرمي InvalidDataException برسالة عربية عند وجود مشكلة.</summary>
@@ -38,6 +39,8 @@ public static class FileTextExtractor
                 return new Attachment(name, AttachmentKind.Text, Truncate(ReadDocx(name, data)), null, null);
             case ".pptx":
                 return new Attachment(name, AttachmentKind.Text, Truncate(ReadPptx(name, data)), null, null);
+            case ".xlsx":
+                return new Attachment(name, AttachmentKind.Text, Truncate(ReadXlsx(name, data)), null, null);
             case ".txt":
             case ".sql":
                 var take = Math.Min(data.Length, 200_000);
@@ -102,6 +105,58 @@ public static class FileTextExtractor
             {
                 var line = string.Concat(p.Descendants(A + "t").Select(t => t.Value));
                 if (!string.IsNullOrWhiteSpace(line)) sb.AppendLine(line);
+            }
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static string ReadXlsx(string name, byte[] data)
+    {
+        using var zip = OpenZip(name, data);
+        var wb = zip.GetEntry("xl/workbook.xml")
+            ?? throw new InvalidDataException($"الملف «{name}» ليس ملف Excel (xlsx) صحيحًا. إن كان بصيغة xls القديمة فاحفظه بصيغة xlsx.");
+
+        var shared = new List<string>();
+        if (zip.GetEntry("xl/sharedStrings.xml") is { } ssEntry)
+        {
+            foreach (var si in LoadXml(ssEntry, name).Descendants(S + "si"))
+                shared.Add(string.Concat(si.Descendants(S + "t").Select(t => t.Value)));
+        }
+
+        var sheetNames = LoadXml(wb, name).Descendants(S + "sheet").Select(x => (string?)x.Attribute("name")).ToList();
+        var sheets = zip.Entries
+            .Where(e => Regex.IsMatch(e.FullName, @"^xl/worksheets/sheet\d+\.xml$"))
+            .OrderBy(e => int.Parse(Regex.Match(e.Name, @"\d+").Value))
+            .Take(10)
+            .ToList();
+
+        if (sheets.Count == 0)
+            throw new InvalidDataException($"الملف «{name}» لا يحتوي أوراق Excel قابلة للقراءة.");
+
+        var sb = new StringBuilder();
+        var i = 0;
+        foreach (var sheet in sheets)
+        {
+            sb.AppendLine($"--- ورقة: {(i < sheetNames.Count ? sheetNames[i] : (i + 1).ToString())} ---");
+            i++;
+            var rows = 0;
+            foreach (var row in LoadXml(sheet, name).Descendants(S + "row"))
+            {
+                if (++rows > 500) { sb.AppendLine("[... تم اقتطاع باقي الصفوف]"); break; }
+                var cells = new List<string>();
+                foreach (var c in row.Elements(S + "c"))
+                {
+                    var type = (string?)c.Attribute("t");
+                    var v = c.Element(S + "v")?.Value;
+                    string val;
+                    if (type == "s" && int.TryParse(v, out var idx) && idx >= 0 && idx < shared.Count) val = shared[idx];
+                    else if (type == "inlineStr") val = string.Concat(c.Descendants(S + "t").Select(t => t.Value));
+                    else val = v ?? "";
+                    var f = c.Element(S + "f")?.Value;
+                    if (!string.IsNullOrEmpty(f)) val += $" [={f}]";
+                    cells.Add(val);
+                }
+                if (cells.Any(x => !string.IsNullOrWhiteSpace(x))) sb.AppendLine(string.Join("\t", cells));
             }
         }
         return sb.ToString().Trim();

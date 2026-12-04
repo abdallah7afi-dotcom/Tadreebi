@@ -42,13 +42,14 @@ builder.Services.AddAuthorization();
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.KnownNetworks.Clear();
+    o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
 });
 
 builder.Services.AddSingleton<UserStore>();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<AiUsageLimiter>();
+builder.Services.AddSingleton<MajorSkillsService>();
 
 builder.Services.AddHttpClient<IAiService, GeminiAiService>(client =>
 {
@@ -91,5 +92,13 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapRazorPages();
+
+// اقتراح المهارات الجامعية من التخصص (يُستخدم في التسجيل والملف الشخصي)
+app.MapGet("/api/major-skills", async (string? major, HttpContext ctx, IAiService ai, MajorSkillsService svc, CancellationToken ct) =>
+{
+    var ip = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    var r = await svc.GetAsync(ai, major, ip, ct);
+    return Results.Json(new { skills = r.Skills, source = r.Source, field = r.Field });
+}).AllowAnonymous();
 
 app.Run();

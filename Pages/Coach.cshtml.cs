@@ -8,7 +8,7 @@ public class CoachModel : AppPageModel
 {
     private const long MaxFileBytes = 10 * 1024 * 1024;
     private const int MaxFilesPerMessage = 3;
-    private const int MaxStoredMessages = 40;
+    private const int MaxStoredMessages = 100;
 
     private readonly IAiService _ai;
     private readonly AiUsageLimiter _limiter;

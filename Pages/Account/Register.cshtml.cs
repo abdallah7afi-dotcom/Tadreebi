@@ -56,6 +56,7 @@ public class RegisterModel : PageModel
             Name = name!,
             Email = email!,
             PasswordHash = PasswordService.Hash(password),
+            Major = values.Major,
             UniversitySkills = values.Skills,
             NoUniversitySkills = values.NoSkills,
             TrainingPlace = values.Place,
