@@ -1,66 +1,106 @@
-# تدريبي (Tadreebi) — نسخة MVP
+# Tadreebi | تدريبي
 
-موقع ASP.NET Core (Razor Pages) لدعم طلاب التدريب التعاوني: حسابات، تقييم أسبوعي، مهام مقترحة بالذكاء الاصطناعي، تسليم ملفات (Word / PowerPoint / PDF ...)، تقييم، ومساعد ذكي.
+**An AI-powered platform designed to enhance the cooperative training experience for university students.**
 
-## التشغيل
-المتطلبات: .NET SDK 10 (المشروع يستهدف net10.0)
+## Overview
 
-    dotnet run
+Tadreebi helps university students bridge the gap between academic knowledge and practical workplace experience through personalized tasks, weekly assessments, AI-powered feedback, and continuous skill development.
 
-ثم افتح http://localhost:5000
+The platform was developed as a Minimum Viable Product (MVP) to provide students with a more structured, personalized, and effective cooperative training experience.
 
-## تفعيل الذكاء الاصطناعي (Google Gemini)
-1. أنشئ مفتاحًا من https://aistudio.google.com (قسم API keys). توجد باقة مجانية بحدود تختلف حسب الموديل، وتراها في صفحة AI Studio.
-2. احفظه على جهازك بدون كتابته في ملفات المشروع:
+## Key Features
 
-       dotnet user-secrets set "Gemini:ApiKey" "ضع-المفتاح-هنا"
-       dotnet run
+- **AI-Powered Task Recommendations** — Personalized tasks based on students' academic background, skills, training environment, and progress.
+- **Weekly Assessments** — Track performance and identify areas for improvement.
+- **Intelligent Task Evaluation** — Analyze submitted assignments and provide constructive feedback.
+- **AI Training Assistant** — An intelligent assistant that supports students throughout their training journey.
+- **Skill Development** — Monitor and improve academic and professional skills.
+- **File Submission** — Support for PDF, Word, PowerPoint, Excel, images, and other file formats.
+- **User Management** — User registration, authentication, and personalized profiles.
 
-   أو بمتغير البيئة `Gemini__ApiKey` (أو `GEMINI_API_KEY`).
-3. لا تضع المفتاح داخل appsettings.json ولا ترفعه على GitHub.
+## Tech Stack
 
-الموديل الافتراضي `gemini-3.8-flash` ويمكن تغييره من `Gemini:Model` في appsettings.json. إن ظهر خطأ "الموديل غير موجود" فاختر اسمًا متاحًا في حسابك من قائمة الموديلات في AI Studio.
-بدون مفتاح يعمل الموقع (حسابات وتقييم أسبوعي وملف شخصي)، لكن اقتراح المهام وتقييمها والمساعد تعرض رسالة أن الذكاء الاصطناعي غير مفعّل.
-راجع شروط الاستخدام وخصوصية البيانات في الباقة المجانية قبل إدخال بيانات طلاب حقيقيين.
+| Technology | Purpose |
+|---|---|
+| C# | Backend Development |
+| ASP.NET Core | Web Framework |
+| Razor Pages | Web Application Architecture |
+| HTML & CSS | User Interface |
+| Google Gemini API | Artificial Intelligence |
+| JSON | MVP Data Storage |
+| Microsoft Azure | Cloud Deployment Support |
+| Git & GitHub | Version Control & Collaboration |
 
-## النشر على Azure App Service
-1. أنشئ Web App (Publish: Code، Runtime: نفس نسخة .NET في Tadreebi.csproj، Linux) واربطه بمستودع GitHub من Deployment.
-2. من Environment variables أضف:
+## Getting Started
 
-       Gemini__ApiKey    = مفتاحك الخاص
-       Storage__DataPath = /home/data
+### Prerequisites
 
-   `Storage__DataPath` يجعل الحسابات والملفات في مجلد دائم على Azure.
-3. لا تضع المفتاح في المستودع أبدًا.
+- .NET 10 SDK
+- Git
+- Google Gemini API Key (optional)
 
-## ما الذي يفعله الذكاء الاصطناعي
-- **اقتراح المهام:** يحلل المهارات الجامعية ومكان التدريب والتقييمات الأسبوعية والمهام المنجزة، ويقترح 3 مهام.
-- **تقييم المهام:** يقرأ ملفاتك (DOCX, PPTX, PDF, SQL, TXT, PNG, JPG) ويعطي نسبة لكل معيار وملاحظات، ويحدّث مستوى مهاراتك.
-- **المساعد الذكي:** محادثة تساعدك في التدريب ومراجعة الملفات التي ترفعها.
-- لا يُرسل اسمك ولا بريدك للذكاء الاصطناعي، وتُعامل محتويات الملفات كبيانات وليست تعليمات.
+### Installation
 
-## الحسابات والبيانات
-- التسجيل: الاسم، البريد، كلمة السر، المهارات الجامعية («لا يوجد» خيار)، مكان التدريب («لا يوجد» خيار).
-- كلمات السر تُخزَّن مشفّرة (PBKDF2)، وتسجيل الدخول بكوكي HttpOnly، مع قفل مؤقت بعد 5 محاولات خاطئة.
-- كل مستخدم يرى بياناته فقط.
-- البيانات في `App_Data/data.json` والملفات المرفوعة في `App_Data/uploads/` (لا ترفع هذا المجلد على GitHub).
-- نسخة أولية: يوجد حد لطلبات الذكاء الاصطناعي لكل مستخدم (فاصل 8 ثوانٍ و60 طلبًا يوميًا).
+Clone the repository:
 
-## الهيكل
-- `Models/` الكيانات  |  `Services/` المستخدمون، الأمان، قراءة الملفات، ربط Gemini
-- `Pages/` الصفحات: الترحيب `/`، `Account/*`، `Home`، `Weekly`، `Tasks/*`، `Coach`، `Profile`
-- `wwwroot/css/site.css` الستايل
+```bash
+git clone https://github.com/abdallah7afi-dotcom/Tadreebi.git
+cd Tadreebi
+```
 
-## قبل النشر الحقيقي
-1. قاعدة بيانات (EF Core + SQL Server/PostgreSQL) بدل ملف JSON.
-2. HTTPS وتغيير `CookieSecurePolicy` إلى `Always` في Program.cs.
-3. استعادة كلمة السر وتأكيد البريد.
-4. صفحة للمشرف لإضافة ملاحظاته.
+Restore dependencies:
 
+```bash
+dotnet restore
+```
 
-## التخصص والمهارات
-- عند التسجيل يكتب المستخدم تخصصه (أي مجال)، فتُقترح له مهارات جامعية مناسبة.
-- التخصصات المعروفة (أعمال، محاسبة، تسويق، تقنية، لغات، هندسة، صحة، قانون، إعلام...) تُقترح مهاراتها فورًا من `Services/MajorCatalog.cs`، وتقدر تضيف تخصصات ومهارات هناك.
-- أي تخصص غير موجود في القاعدة يحلّله الذكاء الاصطناعي (حد 15 طلبًا في الساعة لكل IP، مع تخزين مؤقت).
-- المستخدم يقدر يعدّل المهارات المقترحة ويضيف غيرها.
-- الملفات المدعومة في التسليم والمحادثة تشمل Excel (XLSX).
+Run the application:
+
+```bash
+dotnet run
+```
+
+Open the local URL displayed in your terminal.
+
+### AI Configuration
+
+To enable AI-powered features, obtain an API key from [Google AI Studio](https://aistudio.google.com) and configure it using:
+
+```bash
+dotnet user-secrets set "Gemini:ApiKey" "YOUR_API_KEY"
+```
+
+Never commit API keys or sensitive credentials to the repository.
+
+## Project Structure
+
+```text
+Tadreebi/
+├── Models/        # Data models
+├── Services/      # Business logic and AI integration
+├── Pages/         # Application pages
+├── wwwroot/       # Static assets and styles
+├── Program.cs
+└── README.md
+```
+
+## Future Improvements
+
+- Database integration using Entity Framework Core.
+- Supervisor dashboard and feedback system.
+- Advanced performance and skill analytics.
+- Enhanced security and scalability.
+- Email verification and password recovery.
+
+## Development Team
+
+Developed collaboratively by:
+
+- [Abdullah](https://github.com/abdallah7afi-dotcom)
+- [Mutasim](https://github.com/IT-Mutasim)
+
+## Project Status
+
+**MVP — Under Development**
+
+Tadreebi is an early-stage prototype focused on improving cooperative training through artificial intelligence and personalized learning.
